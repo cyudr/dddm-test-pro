@@ -1,0 +1,6 @@
+{
+  "name": "TradingView Markets",
+  "description": "Interactive financial markets explorer for stocks, indices, crypto, forex, futures, and bonds with real-time data and visual charts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
