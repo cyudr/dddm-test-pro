@@ -31,7 +31,7 @@ const CORE_SYMBOLS = [
   // Indices
   '^GSPC', '^IXIC', '^DJI', '^RUT', '^VIX', '^FTSE', '^N225', '^GDAXI',
   // US Stocks
-  'NVDA', 'AAPL', 'MSFT', 'AMZN', 'GOOGL', 'META', 'TSLA', 'AMD', 'BRK-B', 'LLY', 'AVGO', 'JPM', 'V', 'WMT', 'NFLX', 'PLTR',
+  'NVDA', 'AAPL', 'MSFT', 'AMZN', 'GOOGL', 'META', 'TSLA', 'AMD', 'INTC', 'SNDK', 'BRK-B', 'LLY', 'AVGO', 'JPM', 'V', 'WMT', 'NFLX', 'PLTR',
   // World Stocks
   'TSM', 'ASML', 'SAP', 'BABA', 'NVO', 'SHEL', 'TM', 'AZN', 'BNDX',
   // Crypto
