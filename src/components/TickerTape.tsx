@@ -27,14 +27,14 @@ export const TickerTape: React.FC<TickerTapeProps> = ({
       <div className="flex items-center">
         {/* Live Indicator Pill */}
         <div
-          className={`flex items-center gap-1.5 px-3 py-2 shrink-0 border-r font-sans font-bold text-[11px] ${
+          className={`flex items-center gap-1.5 px-3.5 py-2 shrink-0 border-r font-sans font-bold text-[11px] ${
             isDark
               ? 'bg-[#1e222d] border-[#2a2e39] text-[#2962ff]'
               : 'bg-white border-[#E0E3EB] text-[#0049db]'
           }`}
         >
-          <Radio className="w-3.5 h-3.5 animate-pulse text-[#089981]" />
-          <span>LIVE MARKETS</span>
+          <span className="w-2 h-2 rounded-full bg-[#089981] animate-ping inline-block mr-0.5" />
+          <span>YAHOO FINANCE LIVE</span>
         </div>
 
         {/* Scrolling Ticker Stream */}

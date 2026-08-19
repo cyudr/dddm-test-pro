@@ -11,8 +11,9 @@ import { TradingTerminalModal } from './components/TradingTerminalModal';
 import { SearchModal } from './components/SearchModal';
 import { SymbolDetailModal } from './components/SymbolDetailModal';
 import { Footer } from './components/Footer';
-import { MarketCategory, MarketInstrument, RegionOption, Position } from './types/market';
-import { ALL_INSTRUMENTS, CATEGORIES, REGIONS, generateCandles } from './data/marketData';
+import { MarketCategory, MarketInstrument, RegionOption, Position, NewsItem } from './types/market';
+import { ALL_INSTRUMENTS, CATEGORIES, REGIONS } from './data/marketData';
+import { fetchLiveQuotes, fetchLiveNews } from './services/yahooFinanceApi';
 
 export default function App() {
   const [instruments, setInstruments] = useState<MarketInstrument[]>(ALL_INSTRUMENTS);
@@ -25,6 +26,8 @@ export default function App() {
   const [activeNavTab, setActiveNavTab] = useState('Markets');
   const [isSimulating, setIsSimulating] = useState(true);
   const [isDark, setIsDark] = useState(false);
+  const [liveNews, setLiveNews] = useState<NewsItem[]>([]);
+  const [isYahooLive, setIsYahooLive] = useState<boolean>(true);
 
   // Paper Trading State
   const [availableCash, setAvailableCash] = useState<number>(100000);
@@ -51,17 +54,57 @@ export default function App() {
     }
   }, [isDark]);
 
-  // Simulated Live Market Ticks for high-fidelity trading experience
+  // Initial fetch from Live Yahoo Finance API
+  useEffect(() => {
+    async function loadInitialData() {
+      try {
+        const [liveQuotes, news] = await Promise.all([
+          fetchLiveQuotes(),
+          fetchLiveNews(),
+        ]);
+        if (liveQuotes && liveQuotes.length > 0) {
+          setInstruments(liveQuotes);
+          setIsYahooLive(true);
+        }
+        if (news && news.length > 0) {
+          setLiveNews(news);
+        }
+      } catch (err) {
+        console.warn('Initial Yahoo Finance fetch warning:', err);
+      }
+    }
+    loadInitialData();
+
+    // Refresh live quotes from Yahoo Finance every 12 seconds
+    const interval = setInterval(async () => {
+      try {
+        const liveQuotes = await fetchLiveQuotes();
+        if (liveQuotes && liveQuotes.length > 0) {
+          setInstruments((prev) => {
+            // Keep any dynamically added custom tickers from user search
+            const customAdded = prev.filter((p) => !liveQuotes.some((l) => l.symbol === p.symbol));
+            return [...liveQuotes, ...customAdded];
+          });
+          setIsYahooLive(true);
+        }
+      } catch (err) {
+        console.warn('Live quote polling warning:', err);
+      }
+    }, 12000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // Secondary sub-second live market jitter simulation for high-frequency trading feel
   useEffect(() => {
     if (!isSimulating) return;
 
     const interval = setInterval(() => {
       setInstruments((prev) =>
         prev.map((item) => {
-          // 40% chance of price tick per interval
-          if (Math.random() > 0.45) return item;
+          if (Math.random() > 0.4) return item;
 
-          const deltaPercent = (Math.random() - 0.49) * 0.35; // small tick percentage
+          const deltaPercent = (Math.random() - 0.49) * 0.25;
           const newPrice = Number(
             (item.price * (1 + deltaPercent / 100)).toFixed(item.price < 5 ? 4 : 2)
           );
@@ -103,7 +146,7 @@ export default function App() {
           };
         })
       );
-    }, 2200);
+    }, 2500);
 
     return () => clearInterval(interval);
   }, [isSimulating, instruments]);
@@ -111,18 +154,29 @@ export default function App() {
   // Keep selected instrument updated with live ticks if modal is open
   useEffect(() => {
     if (selectedInstrument) {
-      const updated = instruments.find((i) => i.id === selectedInstrument.id);
+      const updated = instruments.find((i) => i.id === selectedInstrument.id || i.symbol === selectedInstrument.symbol);
       if (updated) {
         setSelectedInstrument(updated);
       }
     }
     if (terminalInstrument) {
-      const updated = instruments.find((i) => i.id === terminalInstrument.id);
+      const updated = instruments.find((i) => i.id === terminalInstrument.id || i.symbol === terminalInstrument.symbol);
       if (updated) {
         setTerminalInstrument(updated);
       }
     }
   }, [instruments]);
+
+  // Handle selecting or adding any searched instrument from Yahoo Finance
+  const handleSelectInstrument = (inst: MarketInstrument) => {
+    setInstruments((prev) => {
+      if (!prev.some((p) => p.symbol.toLowerCase() === inst.symbol.toLowerCase())) {
+        return [inst, ...prev];
+      }
+      return prev;
+    });
+    setSelectedInstrument(inst);
+  };
 
   // Trade Execution Handlers
   const handleExecuteTrade = (newPosition: Position) => {
@@ -156,10 +210,10 @@ export default function App() {
         isDark ? 'bg-[#131722] text-[#d1d4dc]' : 'bg-[#faf8ff] text-[#191b24]'
       }`}
     >
-      {/* Top Live Marquee Ticker Tape */}
+      {/* Top Live Marquee Ticker Tape with Yahoo Finance Live Badge */}
       <TickerTape
         instruments={instruments}
-        onSelectInstrument={(item) => setSelectedInstrument(item)}
+        onSelectInstrument={(item) => handleSelectInstrument(item)}
         isDark={isDark}
       />
 
@@ -189,7 +243,7 @@ export default function App() {
         {/* Indices Section: S&P 500, Nasdaq 100, Dow 30 */}
         <IndicesSection
           indices={indicesList}
-          onSelectInstrument={(instrument) => setSelectedInstrument(instrument)}
+          onSelectInstrument={(instrument) => handleSelectInstrument(instrument)}
           onOpenTerminal={(instrument) => setTerminalInstrument(instrument)}
           onExploreAllIndices={() => {
             setSelectedCategory('us-stocks');
@@ -203,7 +257,7 @@ export default function App() {
           category={selectedCategory}
           categoryLabel={currentCategoryLabel}
           instruments={instruments}
-          onSelectInstrument={(instrument) => setSelectedInstrument(instrument)}
+          onSelectInstrument={(instrument) => handleSelectInstrument(instrument)}
           onOpenTerminal={(instrument) => setTerminalInstrument(instrument)}
           isSimulating={isSimulating}
           onToggleSimulation={() => setIsSimulating(!isSimulating)}
@@ -214,18 +268,19 @@ export default function App() {
         {(selectedCategory === 'us-stocks' || selectedCategory === 'world-stocks') && (
           <MarketHeatmap
             instruments={instruments}
-            onSelectInstrument={(instrument) => setSelectedInstrument(instrument)}
+            onSelectInstrument={(instrument) => handleSelectInstrument(instrument)}
             isDark={isDark}
           />
         )}
 
-        {/* Economic Calendar & Breaking Financial News Wire */}
+        {/* Economic Calendar & Live Yahoo Finance Financial News Wire */}
         <EconomicCalendarWidget
+          liveNews={liveNews}
           onSelectSymbol={(symStr) => {
             const found = instruments.find(
               (i) => i.symbol.toLowerCase() === symStr.toLowerCase()
             );
-            if (found) setSelectedInstrument(found);
+            if (found) handleSelectInstrument(found);
           }}
           isDark={isDark}
         />
@@ -234,11 +289,11 @@ export default function App() {
       {/* Footer */}
       <Footer isDark={isDark} />
 
-      {/* Quick Search Modal (Ctrl+K) */}
+      {/* Quick Search Modal (Ctrl+K) with Live Yahoo Finance API Autocomplete */}
       <SearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
-        onSelectInstrument={(instrument) => setSelectedInstrument(instrument)}
+        onSelectInstrument={(instrument) => handleSelectInstrument(instrument)}
         isDark={isDark}
       />
 

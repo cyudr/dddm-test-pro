@@ -1,18 +1,22 @@
 import React, { useState } from 'react';
 import { Newspaper, Calendar, Globe, ExternalLink, Clock, Flame } from 'lucide-react';
 import { BREAKING_NEWS, ECONOMIC_CALENDAR } from '../data/marketData';
-import { MarketInstrument } from '../types/market';
+import { NewsItem } from '../types/market';
 
 interface EconomicCalendarWidgetProps {
   onSelectSymbol?: (symbolStr: string) => void;
   isDark?: boolean;
+  liveNews?: NewsItem[];
 }
 
 export const EconomicCalendarWidget: React.FC<EconomicCalendarWidgetProps> = ({
   onSelectSymbol,
   isDark = false,
+  liveNews,
 }) => {
   const [activeTab, setActiveTab] = useState<'news' | 'calendar'>('news');
+
+  const newsData = liveNews && liveNews.length > 0 ? liveNews : BREAKING_NEWS;
 
   return (
     <div
@@ -29,12 +33,19 @@ export const EconomicCalendarWidget: React.FC<EconomicCalendarWidgetProps> = ({
             {activeTab === 'news' ? <Newspaper className="w-5 h-5" /> : <Calendar className="w-5 h-5" />}
           </div>
           <div>
-            <h3 className="text-lg font-bold">
-              {activeTab === 'news' ? 'Financial Wire & News' : 'Global Economic Calendar'}
-            </h3>
+            <div className="flex items-center gap-2">
+              <h3 className="text-lg font-bold">
+                {activeTab === 'news' ? 'Financial Wire & News' : 'Global Economic Calendar'}
+              </h3>
+              {activeTab === 'news' && liveNews && liveNews.length > 0 && (
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-green-500/10 text-green-500 font-bold border border-green-500/20">
+                  LIVE FEED
+                </span>
+              )}
+            </div>
             <p className="text-xs text-[#6A6D78]">
               {activeTab === 'news'
-                ? 'Curated real-time market catalysts and macroeconomic updates'
+                ? 'Real-time market catalysts and macroeconomic updates from Yahoo Finance'
                 : 'High-impact sovereign releases, central bank decisions & inflation metrics'}
             </p>
           </div>
@@ -70,9 +81,14 @@ export const EconomicCalendarWidget: React.FC<EconomicCalendarWidgetProps> = ({
       {/* Content */}
       {activeTab === 'news' ? (
         <div className="divide-y divide-gray-100 dark:divide-gray-800">
-          {BREAKING_NEWS.map((news) => (
+          {newsData.map((news) => (
             <div
               key={news.id}
+              onClick={() => {
+                if (news.url) {
+                  window.open(news.url, '_blank', 'noopener,noreferrer');
+                }
+              }}
               className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF8FF] dark:hover:bg-[#131722] px-2 rounded-xl transition-colors group cursor-pointer"
             >
               <div className="space-y-1">
@@ -93,7 +109,7 @@ export const EconomicCalendarWidget: React.FC<EconomicCalendarWidgetProps> = ({
 
               {/* Related Symbol Badges */}
               <div className="flex items-center gap-1.5 shrink-0">
-                {news.relatedSymbols.map((sym) => (
+                {news.relatedSymbols && news.relatedSymbols.map((sym) => (
                   <span
                     key={sym}
                     onClick={(e) => {
